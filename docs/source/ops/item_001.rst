@@ -28,7 +28,7 @@ Where they run
    * - ``19bmVieworks``
      - ``factdetector``
      - Vieworks VP-61MX camera
-   * - ``ORCA:``
+   * - ``19bmOrca:``
      - ``factdetector``
      - Hamamatsu ORCA Fire camera
    * - ``tomoScanApp``
@@ -86,7 +86,7 @@ the buttons on the control screen call:
 
 Do not trust exit status -- read a PV::
 
-    caget 19bmSoft:m1.RBV 19bmHXP:m2.RBV ORCA:cam1:Acquire \
+    caget 19bmSoft:m1.RBV 19bmHXP:m2.RBV 19bmOrca:cam1:Acquire \
           19bm:TomoScan:ServerRunning
 
 .. note::

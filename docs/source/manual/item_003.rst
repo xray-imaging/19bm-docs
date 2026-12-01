@@ -25,19 +25,15 @@ how the detector in use is selected.
 
 .. note::
 
-   At 2-BM a white field means the corresponding IOC is not running.
-   **At 19-BM that is not always the case** — some panels are blank by
-   design, because the hardware is not installed yet.
+   A white field means the IOC behind it is not running.
 
-   Panels naming a real prefix — ``19bmSoft:``, ``19bmHXP:``, ``ORCA:``,
-   ``19bmVieworks:``, ``19bm:TomoScan:``, ``19bm:BLEPS:`` — *should* be
-   populated. If one of those is blank, the IOC behind it is down. Use
-   the ``IOCs`` button to check, start or stop it.
+   Panels naming a real prefix — ``19bmSoft:``, ``19bmHXP:``,
+   ``19bmOrca:``, ``19bmVieworks:``, ``19bm:TomoScan:``, ``19bm:BLEPS:``
+   — *should* be populated. If one of those is blank, the IOC behind it
+   is down. Use the ``IOCs`` button to check, start or stop it.
 
-   Two blanks are expected rather than faults. Only one camera IOC is
-   normally running, so the other camera's panel is empty. And the ORCA
-   serves no ``Proc1`` plugin, so the flat-field correction fields are
-   blank whenever it is the selected camera.
+   One blank is expected rather than a fault: normally only the camera in
+   use has its IOC running, so the other camera's panel is empty.
 
 .. note::
 
@@ -88,7 +84,7 @@ What the screen provides
        size, with the camera's prefix shown at the top and a
        ``Scan uses`` readback of the camera tomoscan will actually
        drive. ``Detector`` offers both cameras; ``ImageJ`` opens the
-       image viewer. Flat-field correction is Vieworks-only.
+       image viewer.
    * - User Info / Optics
      - ``19bm:TomoScan:`` metadata written into the data files.
    * - Bottom
@@ -135,10 +131,9 @@ state:
    * - TomoScan server
      - The Python server that drives it — reads *Running* when up
    * - Hexapod IOC
-     - ``19bmHXP`` on ``hounsfield``, driving the Aerotech Automation1.
-       The IOC is in service; its **status field stays blank** because
-       the record that field watches does not exist on this hexapod.
-       Use ``softIOC Hexapod status`` to check it instead.
+     - ``19bmHXP`` on ``hounsfield``, driving the Aerotech Automation1
+       that carries the sample stack. In full service; the status field
+       reads green when the IOC is up.
 
 This is the panel to reach for when a field on the main screen is
 blank and the prefix is a real one — see the note under the screenshot
@@ -184,12 +179,52 @@ The ``Detector`` button in the Camera panel offers both cameras.
    :align: center
    :alt: vieworks
 
-**ORCA C16240** opens a screen built for that camera. The ORCA IOC is
-not areaDetector -- it serves a subset of the usual records -- so the
-screen carries what this camera does offer (sensor temperature and
-cooler status, acquisition frame rate, trigger source, image flips) and
-omits what it does not, including ``DetectorState``, ``StatusMessage``
-and the statistics plugin.
+**ORCA C16240** opens the standard ``ADHamamatsuDCAM`` screen:
+
+.. image:: ../img/orca.png
+   :width: 720px
+   :align: center
+   :alt: orca
+
+The Hamamatsu ORCA Fire C16240-20UP is a 4432 x 2368 sCMOS camera, 16-bit
+mono, reading out at up to about 34 frames per second at full frame. It is
+coupled to an Optique Peter 10x HR lens and sits on an Active Silicon
+CoaxPress frame grabber in ``factdetector``. It moved to areaDetector in
+November 2026 and now serves the full record set, under the prefix
+``19bmOrca:``.
+
+The panels worth knowing:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 76
+
+   * - Panel
+     - What it is for
+   * - Setup
+     - Camera identity and firmware, and the connection state. If this
+       does not read *Connected* nothing else on the screen means
+       anything.
+   * - Readout
+     - Sensor size, binning and region of interest. 4432 x 2368 is the
+       full frame.
+   * - Collect
+     - Exposure time, number of images and the acquire controls, with
+       ``Image rate`` and the running image counter. During a scan this
+       is where to watch progress.
+   * - Input Triggering
+     - ``Source`` is the one that matters: **External** for a fly scan,
+       **Internal** for darks and flats. tomoscan sets it; you should not
+       need to.
+   * - Cooler
+     - Sensor temperature and cooler state. *READY* is normal.
+   * - Buffers
+     - Driver-side frame buffers. ``Used/Alloc/Free`` and the free-list
+       are the first place to look if frames are ever dropped.
+   * - Attributes
+     - The metadata XML the detector reads. ``Status`` must read
+       *Attributes file OK*; if it does not, the data files will be
+       missing their ``/measurement`` metadata.
 
 Choosing the camera
 ===================
@@ -208,12 +243,6 @@ setting ``CameraPVPrefix`` and ``FilePluginPVPrefix`` to the new camera,
 restarting the tomoScan Python server so it re-reads them, and starting
 whatever the new detector needs. ``start_tomo`` will not do any of this
 -- it only opens the screen.
-
-.. note::
-
-   The flat-field fields are Vieworks-only. The ORCA serves no ``Proc1``
-   plugin, so they stay blank whenever it is the selected camera. That
-   is expected, not a fault.
 
 .. warning::
 
@@ -245,7 +274,7 @@ Select **Plugins → EPICS_areaDetector → EPICS NTNDA Viewer**:
 
 Set the channel name and press **Start**. The channel depends on the
 camera: ``19bmVieworks:Pva1:Image`` for the Vieworks, or
-``ORCA:image1:ArrayData`` for the ORCA.
+``19bmOrca:image1:ArrayData`` for the ORCA.
 
 .. image:: ../img/ImageJ_03.png
    :width: 720px

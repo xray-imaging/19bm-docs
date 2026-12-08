@@ -32,8 +32,10 @@ how the detector in use is selected.
    — *should* be populated. If one of those is blank, the IOC behind it
    is down. Use the ``IOCs`` button to check, start or stop it.
 
-   One blank is expected rather than a fault: normally only the camera in
-   use has its IOC running, so the other camera's panel is empty.
+   Both camera IOCs now run all the time -- ``factdetector`` has the
+   memory and a separate frame grabber for each -- so both camera panels
+   should be populated. A blank camera panel means that IOC is down, not
+   that the camera is merely unselected.
 
 .. note::
 
@@ -79,12 +81,17 @@ What the screen provides
      - APS machine status — ring current, lifetime, injection and
        swapout, operating mode, shutter status, and the Operations
        message board.
-   * - Camera
+   * - Camera switch
+     - A ``Camera`` menu selecting the detector in use, an ``In use``
+       readback, the live ``Optics X`` and ``Optics Y`` positions, a
+       ``Set`` button that teaches the presets from where the stages are
+       standing, and the X and Y presets for each camera. See *Choosing
+       the camera* below.
+   * - Camera (one panel each)
      - Detector status and control, exposure, acquisition and frame
-       size, with the camera's prefix shown at the top and a
-       ``Scan uses`` readback of the camera tomoscan will actually
-       drive. ``Detector`` offers both cameras; ``ImageJ`` opens the
-       image viewer.
+       size, with the camera's prefix shown at the top. A green outline
+       marks the one in use. ``Detector`` opens that camera's
+       areaDetector screen; ``ImageJ`` opens the image viewer.
    * - User Info / Optics
      - ``19bm:TomoScan:`` metadata written into the data files.
    * - Bottom
@@ -229,30 +236,150 @@ The panels worth knowing:
 Choosing the camera
 ===================
 
-Which camera a scan uses is not a property of this screen: it is the
-``19bm:TomoScan:CameraPVPrefix`` PV, read by the Python server when it
-starts. The ``Scan uses`` field in the Camera panel shows it.
+19-BM has two cameras, each behind its own Optique Peter optical
+system, mounted side by side on the ``Optics_X`` stage. Pick one from
+the ``Camera`` menu at the top of the screen, just above the two
+detector panels. Both cameras are always shown; a green outline marks
+the one in use.
 
-Both cameras are shown on the screen side by side. Only the selected
-one displays values; the other reads white, which is expected rather
-than a fault. A green outline marks the one in use.
+That is the whole operation. The tomoScan Python server sees the
+request and:
 
-**Changing it is a deliberate operation for the beamline scientist, not
-something the screen does.** It means stopping whatever needs stopping,
-setting ``CameraPVPrefix`` and ``FilePluginPVPrefix`` to the new camera,
-restarting the tomoScan Python server so it re-reads them, and starting
-whatever the new detector needs. ``start_tomo`` will not do any of this
--- it only opens the screen.
+* moves ``Optics_X`` to that camera's preset to bring the camera in,
+  then ``Optics_Y`` to its preset so the field of view stays on the same
+  spot, and verifies each arrived against that stage's own retry
+  deadband;
+* repoints every camera and HDF5 plugin PV at the other areaDetector
+  IOC — 47 of them;
+* reconfigures the new camera: attributes file, HDF5 layout, stream
+  mode, auto-increment and the rest;
+* saves the six optics metadata records under the outgoing camera and
+  loads the incoming camera's set over them;
+* reads the camera's own ``Model_RBV`` and reports it in ``In use``,
+  which is what moves the green outline.
+
+**Nothing is restarted.** The Python server re-binds itself while
+running, and both camera IOCs run all the time, so no process is
+started or stopped. ``start_tomo`` still only opens the screen. While
+the switch is in progress ``In use`` reads ``Moving`` and neither panel
+is outlined.
+
+Only ``Optics_X`` and ``Optics_Y`` move. ``Optics_Z`` is deliberately
+left out: it sets the propagation distance, which is an experiment
+parameter rather than a property of the camera. The focus and
+camera-rotation adjustments (``OP_Focus_HighMag`` / ``OP_Rot_HighMag``
+and the low-mag pair) belong to each optical system separately and are
+left alone too, so each keeps the setting it was last given.
+
+The ``Preset`` fields hold the dial positions each camera is moved to:
+an X and a Y for the ORCA, an X and a Y for the Vieworks. They are
+editable on the screen and autosaved, so they survive an IOC restart.
+Change them on the screen, with ``Set``, or with ``caput`` — never by
+editing ``tomoScan.substitutions``, because autosave restores the saved
+value at boot and the substitution is ignored.
+
+``Set`` is the intended way to fill them in. A preset is a stage
+coordinate and there is nothing to compute it from: the camera has to be
+put in the beam and centred by hand, and that position written down.
+``Set`` writes it down, recording both stages at once.
+
+It always writes the preset of the camera named under ``In use`` — the
+one whose picture is live — and not the one in the ``Camera`` menu,
+which is a request and may be mid-switch. So to teach the second
+camera, select it in the menu first, align it, and then press ``Set``.
+It refuses while a switch is in progress, when the stages are between
+two presets and neither position belongs to either camera. The old and
+new values are both logged, so a preset overwritten by accident can be
+recovered from the server terminal.
+
+The switch declines rather than guesses:
+
+* it will not switch while a scan is running;
+* re-picking the camera already in use does nothing, and in particular
+  does not move ``Optics_X``, so a position set by hand for fine
+  alignment survives a server restart;
+* if either stage does not reach its preset — a limit, or someone
+  hitting Stop — the prefixes are left pointing at the camera still
+  physically in place, and the disagreement between the menu and
+  ``In use`` shows it on the screen. This does leave the stages
+  part-moved, which is the lesser wrong: tomoScan pointing at a camera
+  that is not in the beam would be silent, and this is not.
+
+Progress and any refusal are logged in the tomoScan server terminal, a
+successful switch ending with ``camera switch complete``.
 
 .. warning::
 
-   Changing the camera does not change the optics records.
-   ``CameraObjective``, ``DetectorPixelSize`` and ``ImagePixelSize`` in
-   the Optics panel are written into every data file and are **not**
-   updated automatically. Check they describe the camera in use before
-   collecting: the two cameras have different sensor pitches and sit
-   behind different objectives, so a stale value puts a wrong pixel
-   size into the file and from there into the reconstruction.
+   **Set the ORCA presets before relying on the menu.** Both of the
+   ORCA's presets are still placeholders holding the Vieworks position,
+   so selecting the ORCA repoints tomoScan correctly but does not bring
+   the ORCA into the beam — and that failure is silent, because the
+   stages do arrive at the position they were asked for.
+
+   The Vieworks presets need nothing: they were measured from that
+   camera and match where the stages stand. Put the ORCA in the beam,
+   centre it, and press ``Set`` with ``In use`` reading ``ORCA``.
+
+The optics metadata follows the camera
+--------------------------------------
+
+The six records in the Optics panel — scintillator type and thickness,
+image and detector pixel size, objective and tube length — describe the
+optical system, and each camera has a complete one of its own. They are
+written into every data file, so they have to match the camera that took
+the data.
+
+They are saved per camera and swapped on a switch. The live records stay
+the one place to edit them: a value calibrated during an experiment is
+saved under the camera it describes before the incoming camera's set is
+loaded, so it is still there when that camera comes back.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 33 33
+
+   * - Record
+     - ORCA
+     - Vieworks
+   * - ``ScintillatorType``
+     - GGG:Eu/GGG ESRF #AJ62.2
+     - LuAG:Ce
+   * - ``ScintillatorThickness``
+     - 21 µm
+     - 100 µm
+   * - ``DetectorPixelSize``
+     - 4.60 µm
+     - 3.76 µm
+   * - ``CameraObjective``
+     - 10x
+     - 2x
+   * - ``CameraTubeLength``
+     - 200 mm
+     - 200 mm
+   * - ``ImagePixelSize``
+     - 0.4621 µm
+     - 1.8797 µm
+
+.. warning::
+
+   ``ImagePixelSize`` is not a fixed property of a camera. Magnification
+   changes slightly with propagation distance, so what is stored per
+   camera is the **last calibration** for that camera. It still has to be
+   redone whenever the propagation distance changes — the switch only
+   stops the other camera's value being used by mistake.
+
+.. note::
+
+   Before 2026-12-07 none of this followed the camera. Every Vieworks
+   scan was written with the ORCA's scintillator, 4.60 µm pixel and 10x
+   objective, because the records were set once for the ORCA and only
+   ``ImagePixelSize`` was ever changed by hand. Files taken before that
+   date need their optics metadata read with that in mind.
+
+The old procedure still works and remains the fallback if the switch
+cannot be used: set ``19bm:TomoScan:CameraPVPrefix`` and
+``FilePluginPVPrefix`` to the new camera and restart the tomoScan
+Python server so it re-reads them.
 
 
 Viewing the live image

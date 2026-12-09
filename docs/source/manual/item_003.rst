@@ -91,7 +91,8 @@ What the screen provides
      - Detector status and control, exposure, acquisition and frame
        size, with the camera's prefix shown at the top. A green outline
        marks the one in use. ``Detector`` opens that camera's
-       areaDetector screen; ``ImageJ`` opens the image viewer.
+       areaDetector screen; ``ImageJ`` opens the image viewer. The
+       ``Flat field`` row is the live-view correction — see below.
    * - User Info / Optics
      - ``19bm:TomoScan:`` metadata written into the data files.
    * - Bottom
@@ -308,17 +309,18 @@ The switch declines rather than guesses:
 Progress and any refusal are logged in the tomoScan server terminal, a
 successful switch ending with ``camera switch complete``.
 
-.. warning::
+Both cameras were taught on 2026-12-08 and the presets now hold real
+positions: the ORCA at ``Optics_X`` 0.000, ``Optics_Y`` 0.000, the
+Vieworks at −100.200 and −0.350. Selecting a camera brings it into the
+beam.
 
-   **Set the ORCA presets before relying on the menu.** Both of the
-   ORCA's presets are still placeholders holding the Vieworks position,
-   so selecting the ORCA repoints tomoScan correctly but does not bring
-   the ORCA into the beam — and that failure is silent, because the
-   stages do arrive at the position they were asked for.
+.. note::
 
-   The Vieworks presets need nothing: they were measured from that
-   camera and match where the stages stand. Put the ORCA in the beam,
-   centre it, and press ``Set`` with ``In use`` reading ``ORCA``.
+   Re-teach a preset with ``Set`` whenever the optics are realigned.
+   Until 2026-12-08 the ORCA's presets were placeholders holding the
+   Vieworks position, so a switch repointed tomoScan without bringing
+   the ORCA in — silently, because the stages did reach the position
+   they were asked for. A preset that has drifted fails the same way.
 
 The optics metadata follows the camera
 --------------------------------------
@@ -342,7 +344,7 @@ loaded, so it is still there when that camera comes back.
      - ORCA
      - Vieworks
    * - ``ScintillatorType``
-     - GGG:Eu/GGG ESRF #AJ62.2
+     - GGG:Eu
      - LuAG:Ce
    * - ``ScintillatorThickness``
      - 21 µm
@@ -357,7 +359,7 @@ loaded, so it is still there when that camera comes back.
      - 200 mm
      - 200 mm
    * - ``ImagePixelSize``
-     - 0.4621 µm
+     - 0.4560 µm
      - 1.8797 µm
 
 .. warning::
@@ -375,6 +377,36 @@ loaded, so it is still there when that camera comes back.
    objective, because the records were set once for the ORCA and only
    ``ImagePixelSize`` was ever changed by hand. Files taken before that
    date need their optics metadata read with that in mind.
+
+Flat field correction
+---------------------
+
+The ``Flat field`` row on each camera panel drives that camera's
+areaDetector ``Proc1`` plugin: ``Save`` stores the current image as the
+flat, the field beside it reads ``Valid`` or ``Invalid``, and the menu
+turns the correction on.
+
+It corrects **the live view only.** Saved projections stay raw, which is
+what the reconstruction needs — it does its own correction from
+``/exchange/data_white`` and ``data_dark``.
+
+.. warning::
+
+   Turn the correction **off** before saving a new flat. ``Save`` stores
+   the plugin's output, so saving while correction is on stores an
+   already-corrected image and the result is corrected twice. There is
+   no error; the image just goes progressively flatter and dimmer.
+
+   The flat is held in plugin memory, not in a PV, so it is lost
+   whenever the camera IOC restarts and goes stale on any change of
+   exposure, binning or ROI. ``EnableFlatField`` will still read
+   ``Enable`` with nothing behind it — watch the ``Valid`` field.
+
+.. note::
+
+   As of 2026-12-08 the controls are on the screen but the plugin is not
+   yet in the path that feeds the viewer, so enabling the correction has
+   no visible effect. Three ``NDArrayPort`` changes are needed first.
 
 The old procedure still works and remains the fallback if the switch
 cannot be used: set ``19bm:TomoScan:CameraPVPrefix`` and

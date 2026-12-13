@@ -80,7 +80,12 @@ What the screen provides
    * - Top right
      - APS machine status — ring current, lifetime, injection and
        swapout, operating mode, shutter status, and the Operations
-       message board.
+       message board. The small unlabelled button at the right edge of
+       the machine-status box opens the beam-position and front-end
+       screens — see *Beam position and front-end screens* below.
+   * - Station Doors
+     - Whether each of the five doors is closed, under the BLEPS box.
+       See *Station doors* below.
    * - Camera switch
      - A ``Camera`` menu selecting the detector in use, an ``In use``
        readback, the live ``Optics X`` and ``Optics Y`` positions, a
@@ -407,6 +412,71 @@ what the reconstruction needs — it does its own correction from
    As of 2026-12-08 the controls are on the screen but the plugin is not
    yet in the path that feeds the viewer, so enabling the correction has
    no visible effect. Three ``NDArrayPort`` changes are needed first.
+
+Station doors
+-------------
+
+19-BM has five doors: two in station A, two in station C and one in
+station D. The box under the BLEPS indicators shows each one.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 20 50
+
+   * - Indicator
+     - Means
+     - PV
+   * - green dot, ``Closed``
+     - door closed
+     - ``S19BM-PSS:Sta*:Door*:LIM`` = ON
+   * - red dot, ``Open``
+     - door open
+     - ``S19BM-PSS:Sta*:Door*:LIM`` = OFF
+
+The PVs are ``S19BM-PSS:StaA:Door1:LIM`` and ``Door2``, ``StaC:Door1``
+and ``Door2``, and ``StaD:Door1``. They are read-only: this is a display
+of the PSS state, not a control, and nothing on this screen can change a
+door.
+
+.. note::
+
+   The same five doors appear on the APS front-end PSS screen for 19-BM,
+   which is where the colour convention comes from — there the green
+   indicator sits beside the word ``Closed``. A door reading ``Open`` is
+   not by itself a fault; station D is often open while beam is in A or
+   C.
+
+Beam position and front-end screens
+-----------------------------------
+
+A small button at the right edge of the machine-status box opens four
+APS-wide displays. They are not 19-BM screens; they come from the
+facility tree under ``/APSshare/adlsys`` and ``start_tomo`` puts that on
+``EPICS_DISPLAY_PATH``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - Entry
+     - Opens
+   * - ``19 - BM BPM``
+     - The sector-19 bending-magnet beam position monitors.
+   * - ``19 - BM FE EPS & Control``
+     - Front-end equipment protection and control.
+   * - ``19 - BM FE PSS``
+     - The front-end personnel safety system screen, including the five
+       station doors above.
+   * - ``APS``
+     - The facility-wide display, from which any sector can be reached.
+
+.. note::
+
+   ``19 - BM FE PSS`` is listed separately because reaching the same
+   screen through the ``APS`` entry does not work: the facility display
+   passes it the wrong macro, so it opens with no PVs. Exactly three
+   beamlines are affected — 10-BM, 17-BM and 19-BM — and it has been
+   reported. Use the direct entry.
 
 The old procedure still works and remains the fallback if the switch
 cannot be used: set ``19bm:TomoScan:CameraPVPrefix`` and
